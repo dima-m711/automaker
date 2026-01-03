@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { resolveModelString, getEffectiveModel } from '../src/resolver';
-import { CLAUDE_MODEL_MAP, DEFAULT_MODELS } from '@automaker/types';
+import { CLAUDE_MODEL_MAP, BEDROCK_MODEL_MAP, DEFAULT_MODELS } from '@automaker/types';
 
 describe('model-resolver', () => {
   let consoleLogSpy: ReturnType<typeof vi.spyOn>;
@@ -42,7 +42,7 @@ describe('model-resolver', () => {
 
         expect(result).toBe(fullModel);
         expect(consoleLogSpy).toHaveBeenCalledWith(
-          expect.stringContaining('Using full Claude model string')
+          expect.stringContaining('Using full model string')
         );
       });
 
@@ -295,6 +295,69 @@ describe('model-resolver', () => {
       expect(result).toBe(DEFAULT_MODELS.claude);
       expect(DEFAULT_MODELS.claude).toBeDefined();
       expect(DEFAULT_MODELS.claude).toContain('claude-');
+    });
+  });
+
+  describe('Bedrock mode', () => {
+    beforeEach(() => {
+      process.env.USE_BEDROCK = '1';
+    });
+
+    afterEach(() => {
+      delete process.env.USE_BEDROCK;
+    });
+
+    it('should resolve aliases to Bedrock model IDs', () => {
+      expect(resolveModelString('opus')).toBe(BEDROCK_MODEL_MAP.opus);
+      expect(resolveModelString('sonnet')).toBe(BEDROCK_MODEL_MAP.sonnet);
+      expect(resolveModelString('haiku')).toBe(BEDROCK_MODEL_MAP.haiku);
+    });
+
+    it('should pass through Bedrock model IDs unchanged', () => {
+      const bedrockId = 'us.anthropic.claude-sonnet-4-5-v2:0';
+      expect(resolveModelString(bedrockId)).toBe(bedrockId);
+    });
+
+    it('should pass through Anthropic model IDs unchanged', () => {
+      const anthropicId = 'claude-opus-4-5-20251101';
+      expect(resolveModelString(anthropicId)).toBe(anthropicId);
+    });
+
+    it('should use default model when no key provided', () => {
+      const result = resolveModelString();
+      expect(result).toBe(DEFAULT_MODELS.claude);
+    });
+
+    it('should log Bedrock provider in resolution', () => {
+      resolveModelString('opus');
+      expect(consoleLogSpy).toHaveBeenCalledWith(expect.stringContaining('Bedrock'));
+    });
+
+    it('should handle getEffectiveModel with Bedrock aliases', () => {
+      const result = getEffectiveModel('opus', 'sonnet');
+      expect(result).toBe(BEDROCK_MODEL_MAP.opus);
+    });
+  });
+
+  describe('Anthropic mode (default)', () => {
+    beforeEach(() => {
+      delete process.env.USE_BEDROCK;
+    });
+
+    it('should resolve aliases to Anthropic model IDs', () => {
+      expect(resolveModelString('opus')).toBe(CLAUDE_MODEL_MAP.opus);
+      expect(resolveModelString('sonnet')).toBe(CLAUDE_MODEL_MAP.sonnet);
+      expect(resolveModelString('haiku')).toBe(CLAUDE_MODEL_MAP.haiku);
+    });
+
+    it('should log Anthropic provider in resolution', () => {
+      resolveModelString('opus');
+      expect(consoleLogSpy).toHaveBeenCalledWith(expect.stringContaining('Anthropic'));
+    });
+
+    it('should handle full Anthropic model IDs', () => {
+      const anthropicId = 'claude-opus-4-5-20251101';
+      expect(resolveModelString(anthropicId)).toBe(anthropicId);
     });
   });
 });

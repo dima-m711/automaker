@@ -170,3 +170,75 @@ Use `resolveModelString()` from `@automaker/model-resolver` to convert model ali
 - `DATA_DIR` - Data storage directory (default: ./data)
 - `ALLOWED_ROOT_DIRECTORY` - Restrict file operations to specific directory
 - `AUTOMAKER_MOCK_AGENT=true` - Enable mock agent mode for CI testing
+
+### AWS Bedrock Support
+
+Automaker can use AWS Bedrock instead of the Anthropic API for Claude models.
+
+#### Setup
+
+1. Set the Bedrock flag:
+
+   ```bash
+   USE_BEDROCK=1
+   ```
+
+2. Configure AWS credentials (choose one method):
+
+   **Option A: Environment variables**
+
+   ```bash
+   AWS_REGION=us-east-1
+   AWS_ACCESS_KEY_ID=your_key_id
+   AWS_SECRET_ACCESS_KEY=your_secret_key
+   ```
+
+   **Option B: AWS credentials file**
+
+   ```bash
+   AWS_PROFILE=your-profile  # Uses ~/.aws/credentials
+   AWS_REGION=us-east-1
+   ```
+
+3. Start Automaker:
+   ```bash
+   USE_BEDROCK=1 AWS_REGION=us-east-1 npm run dev
+   ```
+
+#### Model Resolution
+
+When `USE_BEDROCK=1`, model aliases automatically resolve to Bedrock model IDs:
+
+- `opus` → `us.anthropic.claude-opus-4-5-v2:0`
+- `sonnet` → `us.anthropic.claude-sonnet-4-5-v2:0`
+- `haiku` → `us.anthropic.claude-haiku-4-5-v2:0`
+
+The `us.` prefix indicates cross-region inference (works in all AWS regions).
+
+#### Known Limitations
+
+When using Bedrock, some Claude Agent SDK features may not be supported:
+
+- **Sandbox mode**: May not be available on Bedrock
+- **MCP servers**: Compatibility depends on SDK implementation
+- **Extended thinking**: Check Bedrock documentation for feature parity
+
+The system will allow features to be attempted. Bedrock API will return errors for unsupported features.
+
+#### Troubleshooting
+
+**Error: Invalid model identifier**
+
+- Ensure `USE_BEDROCK=1` is set
+- Verify AWS credentials are configured
+- Check that `AWS_REGION` is set
+
+**Error: Access denied**
+
+- Verify your AWS IAM role has `bedrock:InvokeModel` permission
+- Ensure the model is enabled in your AWS account/region
+
+**Error: Model not found**
+
+- Some Bedrock models require explicit enablement in AWS Console
+- Navigate to AWS Bedrock → Model access → Enable models

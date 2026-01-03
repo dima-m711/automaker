@@ -19,6 +19,13 @@ import type {
 // Only these vars are passed - nothing else from process.env leaks through.
 const ALLOWED_ENV_VARS = [
   'ANTHROPIC_API_KEY',
+  // AWS credentials for Bedrock support
+  'AWS_REGION',
+  'AWS_ACCESS_KEY_ID',
+  'AWS_SECRET_ACCESS_KEY',
+  'AWS_SESSION_TOKEN',
+  'AWS_PROFILE',
+  'USE_BEDROCK',
   'PATH',
   'HOME',
   'SHELL',
@@ -61,6 +68,12 @@ export class ClaudeProvider extends BaseProvider {
       conversationHistory,
       sdkSessionId,
     } = options;
+
+    const useBedrock = process.env.USE_BEDROCK === '1';
+    console.log(
+      `[ClaudeProvider] Executing query with ${useBedrock ? 'AWS Bedrock' : 'Anthropic API'}`
+    );
+    console.log(`[ClaudeProvider] Model: ${model}`);
 
     // Build Claude SDK options
     // MCP permission logic - determines how to handle tool permissions when MCP servers are configured.
@@ -169,7 +182,32 @@ export class ClaudeProvider extends BaseProvider {
    * Detect Claude SDK installation (always available via npm)
    */
   async detectInstallation(): Promise<InstallationStatus> {
-    // Claude SDK is always available since it's a dependency
+    const useBedrock = process.env.USE_BEDROCK === '1';
+
+    if (useBedrock) {
+      const hasAwsCredentials =
+        !!(process.env.AWS_ACCESS_KEY_ID && process.env.AWS_SECRET_ACCESS_KEY) ||
+        !!process.env.AWS_PROFILE;
+      const hasRegion = !!process.env.AWS_REGION;
+
+      const status: InstallationStatus = {
+        installed: true,
+        method: 'sdk',
+        hasApiKey: hasAwsCredentials && hasRegion,
+        authenticated: hasAwsCredentials && hasRegion,
+      };
+
+      if (!hasAwsCredentials) {
+        console.warn('[ClaudeProvider] USE_BEDROCK=1 but no AWS credentials found');
+      }
+      if (!hasRegion) {
+        console.warn('[ClaudeProvider] USE_BEDROCK=1 but AWS_REGION not set');
+      }
+
+      return status;
+    }
+
+    // Anthropic API detection
     const hasApiKey = !!process.env.ANTHROPIC_API_KEY;
 
     const status: InstallationStatus = {
